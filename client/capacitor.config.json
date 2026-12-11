@@ -1,0 +1,7 @@
+{
+  "appId": "com.sprintofy.crm",
+  "appName": "Sprintofy CRM",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}

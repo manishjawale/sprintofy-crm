@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+backups/
+*.log
+.env.*
+!.env.example
+!.env.app.example
+*.jks
+*.keystore
+*.b64
+client/android/
+client/ios/
+.DS_Store

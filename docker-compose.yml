@@ -1,0 +1,79 @@
+# Sprintofy CRM — production stack for a single VPS.
+#   db   PostgreSQL 16 (data kept in the "pgdata" volume)
+#   api  Node/Express API (runs database migrations on every start)
+#   web  Caddy: serves the React build, proxies /api to the API, and gets HTTPS certificates automatically
+#
+# Usage:  cp .env.example .env   (fill it in)   then   docker compose up -d --build
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    <<: *logging
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: ${APP_TZ:-Asia/Kolkata}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm -d crm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *logging
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://crm:${POSTGRES_PASSWORD}@db:5432/crm
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      APP_TZ: ${APP_TZ:-Asia/Kolkata}
+      TOKEN_TTL_HOURS: ${TOKEN_TTL_HOURS:-168}
+      LEAD_FORM_KEY: ${LEAD_FORM_KEY:-}
+      LEAD_FORM_ORIGINS: ${LEAD_FORM_ORIGINS:-}
+      APP_ORIGINS: ${APP_ORIGINS:-}
+      TZ: ${APP_TZ:-Asia/Kolkata}
+    # Not published to the internet; only Caddy talks to it.
+    expose:
+      - "4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  web:
+    <<: *logging
+    build:
+      context: ./client
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
