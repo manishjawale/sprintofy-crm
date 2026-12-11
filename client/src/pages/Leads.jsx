@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth, useFetch, useToast, navigate, useLists, withCurrent, useLocation } from '../core.jsx';
 import { post, put, del, qs } from '../api.js';
 import { LEAD_STATUSES, OPEN_LEAD_STATUSES, ACTIVITY_KINDS, inr, fmtDateTime, todayISO, addDays } from '../lib.js';
@@ -19,6 +19,12 @@ export default function Leads() {
   const [editing, setEditing] = useState(null);
   const { query: loc } = useLocation();
   const [openId, setOpenId] = useState(loc.open ? Number(loc.open) || null : null);
+  // Links from search and the dashboard: /leads?open=12 or /leads?new=1
+  useEffect(() => {
+    if (loc.open) setOpenId(Number(loc.open) || null);
+    if (loc.new && can('leads.create')) setEditing({});
+    if (loc.open || loc.new) navigate('/leads', { replace: true });
+  }, [loc.open, loc.new]); // eslint-disable-line react-hooks/exhaustive-deps
   const query = { ...f, status: ['open', 'New', 'Converted', 'Lost'].includes(view) ? view : '', follow: view === 'due' ? 'due' : '' };
   const { data, error, loading, reload } = useFetch(`/leads${qs(query)}`);
   const due = useFetch('/leads?follow=due').data || [];

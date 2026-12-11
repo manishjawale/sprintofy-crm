@@ -7,8 +7,9 @@ import { Pill, Due, Modal, Loading, ErrorNote, PageHead, Empty, Avatar } from '.
 import { InvoicePrint } from './Invoices.jsx';
 import { QuoteDocument, QuotePrint, quoteStatus, priceLine } from './Quotes.jsx';
 import Account from './Account.jsx';
+import { PortalDelivery } from './Delivery.jsx';
 
-const NAV = [['/overview', 'Overview'], ['/tasks', 'Work updates'], ['/quotes', 'Quotations'], ['/invoices', 'Invoices'], ['/account', 'Account']];
+const NAV = [['/overview', 'Overview'], ['/tasks', 'Work updates'], ['/delivery', 'Calendar'], ['/quotes', 'Quotations'], ['/invoices', 'Invoices'], ['/account', 'Account']];
 
 export default function PortalApp() {
   const { user, logout } = useAuth();
@@ -18,7 +19,7 @@ export default function PortalApp() {
   const qprint = matchPath('/quotes/:id/print', path);
   if (qprint) return <QuotePrint id={qprint.id} portal />;
   const quote = matchPath('/quotes/:id', path);
-  const page = quote ? <PortalQuote id={quote.id} /> : path.startsWith('/quotes') ? <PortalQuotes /> : path.startsWith('/tasks') ? <PortalTasks /> : path.startsWith('/invoices') ? <PortalInvoices /> : path.startsWith('/account') ? <Account /> : <Overview />;
+  const page = quote ? <PortalQuote id={quote.id} /> : path.startsWith('/quotes') ? <PortalQuotes /> : path.startsWith('/tasks') ? <PortalTasks /> : path.startsWith('/delivery') ? <PortalDelivery /> : path.startsWith('/invoices') ? <PortalInvoices /> : path.startsWith('/account') ? <Account /> : <Overview />;
   return (
     <div className="portal">
       <header className="ptop">

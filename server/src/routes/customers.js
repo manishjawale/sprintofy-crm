@@ -1,10 +1,11 @@
 import express from 'express';
 import { many, one, tx } from '../db.js';
-import { requirePerm, can, hashPassword, validatePassword } from '../auth.js';
+import { requirePerm, can, hashPassword, validatePassword, revokeSessions } from '../auth.js';
 import { customerScope, loadCustomer, assertCustomerEdit, loadLead } from '../access.js';
 import { ah, clean, idParam, bad, forbidden, notFound, SUB_STATUSES, ACTIVITY_KINDS, money } from '../util.js';
 import { normalisePrices } from './packages.js';
 import { today } from '../config.js';
+import { freezeHistory } from '../delivery.js';
 
 const router = express.Router();
 
@@ -247,8 +248,16 @@ router.put('/:id/packages/:subId', requirePerm('subscriptions.manage'), ah(async
   const keys = Object.keys(d);
   if (keys.length) {
     await tx(async (c) => {
+      // Keep the delivery calendar in step: settle what was already due, then drop work no longer owed.
+      await freezeHistory(c);
+      if (d.status === 'Active' && sub.status !== 'Active') d.delivery_from = today();
+      if (d.delivery_from && !keys.includes('delivery_from')) keys.push('delivery_from');
       await c.query(`UPDATE customer_packages SET ${keys.map((k, i) => `${k} = $${i + 1}`).join(', ')}, updated_at = now() WHERE id = $${keys.length + 1}`,
         [...keys.map((k) => d[k]), sub.id]);
+      await c.query(
+        `DELETE FROM delivery_items i USING customer_packages cp WHERE cp.id = i.customer_package_id AND cp.id = $1 AND i.status = 'pending'
+           AND ((cp.status <> 'Active' AND i.period_end >= $2) OR i.period_start > cp.end_date OR i.period_end < cp.start_date)`,
+        [sub.id, today()]);
       const notes = [];
       if (d.status && d.status !== sub.status) notes.push(`${sub.name}: ${sub.status} → ${d.status}`);
       if ('monthly_price' in d && money(d.monthly_price) !== money(sub.monthly_price)) notes.push(`${sub.name}: monthly price changed to ₹${d.monthly_price}`);
@@ -298,6 +307,7 @@ router.put('/:id/portal-users/:userId', requirePerm('customers.portal'), ah(asyn
   if (req.body.password) {
     validatePassword(req.body.password);
     await one('UPDATE users SET password_hash = $1, must_change_password = TRUE, updated_at = now() WHERE id = $2 RETURNING id', [await hashPassword(req.body.password), uid]);
+    await revokeSessions(uid);
   }
   if (typeof req.body.is_active === 'boolean') await one('UPDATE users SET is_active = $1, updated_at = now() WHERE id = $2 RETURNING id', [req.body.is_active, uid]);
   res.json(await one('SELECT id, name, email, is_active FROM users WHERE id = $1', [uid]));

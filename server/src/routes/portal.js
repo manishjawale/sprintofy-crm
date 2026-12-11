@@ -4,6 +4,8 @@ import { many, one, tx } from '../db.js';
 import { requirePerm } from '../auth.js';
 import { ah, clean, idParam, notFound, bad } from '../util.js';
 import { getCompany } from './settings.js';
+import { ensureItems } from '../delivery.js';
+import { range } from './delivery.js';
 
 const router = express.Router();
 router.use(requirePerm('portal.view'));
@@ -90,6 +92,17 @@ router.get('/invoices/:id', ah(async (req, res) => {
   inv.company = await getCompany();
   delete inv.created_by;
   res.json(inv);
+}));
+
+// ---- Delivery calendar: progress only, without staff names or internal notes ----
+router.get('/delivery', ah(async (req, res) => {
+  const { from, to } = range(req);
+  await ensureItems(from, to);
+  res.json({ items: await many(
+    `SELECT i.id, i.period_start, i.period_end, i.seq, i.status, d.title, d.frequency, d.quantity, cp.name AS package_name
+     FROM delivery_items i JOIN package_deliverables d ON d.id = i.deliverable_id JOIN customer_packages cp ON cp.id = i.customer_package_id
+     WHERE cp.customer_id = $1 AND i.period_end >= $2 AND i.period_start <= $3
+     ORDER BY i.period_start, array_position(ARRAY['daily','weekly','monthly'], d.frequency), d.sort, d.id, i.seq`, [cid(req), from, to]) });
 }));
 
 // ---- Quotations sent to this customer ----

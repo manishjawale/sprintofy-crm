@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { useAuth, useFetch, useToast, useLocation } from '../core.jsx';
+import React, { useEffect, useState } from 'react';
+import { useAuth, useFetch, useToast, useLocation, navigate } from '../core.jsx';
 import { post, put, del, qs } from '../api.js';
 import { TASK_STATUSES, PRIORITIES, fmtDateTime, todayISO, addDays } from '../lib.js';
 import { Pill, Due, Modal, Field, Select, PeoplePicker, Avatars, Empty, Loading, ErrorNote, PageHead, ConfirmButton } from '../ui.jsx';
+import { useLoad } from './Work.jsx';
 
 export default function Tasks() {
   const { can } = useAuth();
@@ -13,6 +14,11 @@ export default function Tasks() {
   const [view, setView] = useState('board');
   const [editing, setEditing] = useState(null);
   const [openId, setOpenId] = useState(null);
+  useEffect(() => {
+    if (query.open) setOpenId(Number(query.open) || null);
+    if (query.new && manager) setEditing({});
+    if (query.open || query.new) navigate('/tasks', { replace: true });
+  }, [query.open, query.new]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data, error, loading, reload } = useFetch(`/tasks${qs(f)}`);
   const people = useFetch(can('users.view', 'users.manage') ? '/users' : null).data || [];
   const teams = useFetch(can('teams.view.all', 'teams.view.own') ? '/teams' : null).data || [];
@@ -123,7 +129,8 @@ export function TaskForm({ task, people, teams, projects, onClose, onSaved }) {
   };
   const team = teams.find((t) => String(t.id) === String(v.team_id));
   const notYet = team ? team.members.filter((m) => !v.assignee_ids.includes(m.id)) : [];
-  const active = people.filter((p) => p.is_active);
+  const load = useLoad(true);
+  const active = people.filter((p) => p.is_active).map((p) => ({ ...p, title: [p.title, load[p.id]].filter(Boolean).join(' · ') }));
 
   const submit = async (e) => {
     e.preventDefault();

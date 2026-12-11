@@ -3,6 +3,7 @@ import { useAuth, useFetch, useToast, Link } from '../core.jsx';
 import { post, put } from '../api.js';
 import { inrShort } from '../lib.js';
 import { PersonAccess } from './Roles.jsx';
+import { HandoverForm } from './Work.jsx';
 import { Modal, Field, Select, Pill, Avatar, Loading, ErrorNote, PageHead } from '../ui.jsx';
 
 export default function Users() {
@@ -15,6 +16,7 @@ export default function Users() {
   const [access, setAccess] = useState(null);
   const [editing, setEditing] = useState(null);
   const [pw, setPw] = useState(null);
+  const [handover, setHandover] = useState(null);
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
   const rows = (data || []).filter((u) => (!q || `${u.name} ${u.email} ${u.title}`.toLowerCase().includes(q.toLowerCase())) && (!role || u.role === role));
@@ -47,6 +49,7 @@ export default function Users() {
                 <td data-l="Status">{u.is_active ? 'Active' : <span className="mut">Deactivated</span>}</td>
                 <td className="ra">
                   {(u.role === 'sales' || u.monthly_target > 0) && can('performance.view.all') && <Link className="btn ghost sm" to={`/performance/${u.id}`}>Performance</Link>}
+                  {can('work.reassign') && <button className="btn ghost sm" onClick={() => setHandover(u)}>Hand over</button>}
                   {admin && (superAdmin || u.role !== 'admin') && <button className="btn ghost sm" onClick={() => setEditing(u)}>Edit</button>}
                   {admin && (superAdmin || u.role !== 'admin') && <button className="btn ghost sm" onClick={() => setPw(u)}>Reset password</button>}
                   {superAdmin && u.role !== 'admin' && <button className="btn ghost sm" onClick={() => setAccess(u)}>Access{(u.extra_permissions?.length || u.revoked_permissions?.length) ? ' •' : ''}</button>}
@@ -56,7 +59,8 @@ export default function Users() {
           </tbody>
         </table>
       )}
-      {editing && <UserForm u={editing} roles={ROLES.filter((r) => superAdmin || r.value !== 'admin')} isSelf={editing.id === me.id} onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />}
+      {editing && <UserForm u={editing} roles={ROLES.filter((r) => superAdmin || r.value !== 'admin')} isSelf={editing.id === me.id} onClose={() => setEditing(null)} onDone={(left) => { setEditing(null); reload(); if (left && can('work.reassign')) setHandover(left); }} />}
+      {handover && <HandoverForm person={handover} onClose={() => setHandover(null)} onDone={() => { setHandover(null); reload(); }} />}
       {access && <PersonAccess person={access} onClose={() => setAccess(null)} onDone={() => { setAccess(null); reload(); }} />}
       {pw && <PasswordReset u={pw} onClose={() => setPw(null)} />}
     </>
@@ -77,7 +81,7 @@ function UserForm({ u, roles: ROLES, isSelf, onClose, onDone }) {
     try {
       if (isNew) await post('/users', body); else await put(`/users/${u.id}`, body);
       toast(isNew ? `${v.name} added — share their email and password with them` : 'Saved');
-      onDone();
+      onDone(!isNew && u.is_active && !v.is_active ? u : null); // just deactivated: offer the handover
     } catch (e2) { setErr(e2.message); }
   };
 

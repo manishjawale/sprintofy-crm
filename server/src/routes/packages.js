@@ -1,8 +1,9 @@
 import express from 'express';
-import { many, one, updateSql } from '../db.js';
+import { many, one, tx, updateSql } from '../db.js';
 import { requirePerm } from '../auth.js';
 import { ah, clean, idParam, bad, notFound, BILLING_TYPES, money } from '../util.js';
 import { assertLookup, canonical } from '../lookups.js';
+import { cleanDeliverables, saveDeliverables } from '../delivery.js';
 
 const router = express.Router();
 
@@ -30,7 +31,10 @@ export function normalisePrices(o, { strict = true } = {}) {
   return o;
 }
 
-const SELECT = `SELECT p.*, (SELECT count(*)::int FROM customer_packages cp WHERE cp.package_id = p.id AND cp.status = 'Active') AS active_customers FROM packages p`;
+const SELECT = `SELECT p.*, (SELECT count(*)::int FROM customer_packages cp WHERE cp.package_id = p.id AND cp.status = 'Active') AS active_customers,
+  COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'frequency', d.frequency, 'quantity', d.quantity, 'weekdays', d.weekdays) ORDER BY d.sort, d.id)
+            FROM package_deliverables d WHERE d.package_id = p.id AND d.is_active), '[]') AS deliverables
+  FROM packages p`;
 
 router.get('/', requirePerm('packages.view', 'packages.manage'), ah(async (req, res) => {
   const all = req.query.all === '1';
@@ -41,10 +45,15 @@ router.post('/', requirePerm('packages.manage'), ah(async (req, res) => {
   const d = normalisePrices(clean(req.body, spec));
   await assertLookup('service', d.service);
   d.service = await canonical('service', d.service);
-  const r = await one(
-    `INSERT INTO packages (name, service, billing_type, one_time_price, monthly_price, description, features, is_active)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [d.name, d.service, d.billing_type, d.one_time_price, d.monthly_price, d.description || '', d.features || '', d.is_active ?? true]);
+  const lines = cleanDeliverables(req.body.deliverables ?? []);
+  const r = await tx(async (c) => {
+    const row = (await c.query(
+      `INSERT INTO packages (name, service, billing_type, one_time_price, monthly_price, description, features, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [d.name, d.service, d.billing_type, d.one_time_price, d.monthly_price, d.description || '', d.features || '', d.is_active ?? true])).rows[0];
+    await saveDeliverables(c, row.id, lines);
+    return row;
+  });
   res.status(201).json(await one(`${SELECT} WHERE p.id = $1`, [r.id]));
 }));
 
@@ -57,7 +66,11 @@ router.put('/:id', requirePerm('packages.manage'), ah(async (req, res) => {
   const merged = normalisePrices({ ...cur, ...d });
   const fields = { ...d, one_time_price: merged.one_time_price, monthly_price: merged.monthly_price };
   const { text, values } = updateSql('packages', fields, id);
-  await one(text, values);
+  const lines = req.body.deliverables === undefined ? null : cleanDeliverables(req.body.deliverables);
+  await tx(async (c) => {
+    await c.query(text, values);
+    if (lines) await saveDeliverables(c, id, lines);
+  });
   res.json(await one(`${SELECT} WHERE p.id = $1`, [id]));
 }));
 

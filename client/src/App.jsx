@@ -20,14 +20,18 @@ import Settings from './pages/Settings.jsx';
 import Roles from './pages/Roles.jsx';
 import Lists from './pages/Lists.jsx';
 import Expenses from './pages/Expenses.jsx';
+import Delivery from './pages/Delivery.jsx';
+import { MyDay, Workload } from './pages/Work.jsx';
 import { Icon } from './icons.jsx';
 import { isNativeApp } from './api.js';
+import TopBar from './topbar.jsx';
 import Account, { ForcePasswordChange } from './pages/Account.jsx';
 import PortalApp from './pages/Portal.jsx';
 
 /** Menu items, each shown only if the signed-in role has one of the listed permissions. */
 const NAV = [
   { path: '/dashboard', label: 'Dashboard', perms: ['dashboard.view'], el: Dashboard },
+  { path: '/my-day', label: 'My day', perms: ['tasks.view.all', 'tasks.view.assigned', 'delivery.view.all', 'delivery.view.own', 'meetings.view.own', 'meetings.view.all', 'leads.view.own', 'leads.view.all'], el: MyDay },
   { group: 'Sales' },
   { path: '/calls', label: 'Call desk', perms: ['calls.make', 'calls.view.all'], el: CallDesk },
   { path: '/meetings', label: (can) => (can('meetings.view.all') || can('meetings.manage') ? 'Meetings' : 'My meetings'), perms: ['meetings.view.own', 'meetings.view.all', 'meetings.manage', 'calls.make'], el: Meetings },
@@ -37,6 +41,7 @@ const NAV = [
   { path: '/quotes', label: (can) => (can('quotes.view.all') || can('quotes.manage.all') ? 'Quotations' : 'My quotations'), perms: ['quotes.view.all', 'quotes.view.own', 'quotes.manage.all', 'quotes.manage.own'], el: Quotes },
   { path: '/performance', label: (can) => (can('performance.view.all') ? 'Performance' : 'My performance'), perms: ['performance.view.all', 'performance.view.own'], el: Performance },
   { group: 'Delivery' },
+  { path: '/delivery', label: 'Delivery calendar', perms: ['delivery.view.all', 'delivery.view.own'], el: Delivery },
   { path: '/tasks', label: (can) => (can('tasks.view.all') ? 'Tasks' : 'My tasks'), perms: ['tasks.view.all', 'tasks.view.assigned'], el: Tasks },
   { path: '/projects', label: 'Projects', perms: ['projects.view'], el: Projects },
   { path: '/teams', label: 'Teams', perms: ['teams.view.all', 'teams.view.own'], el: Teams },
@@ -45,6 +50,7 @@ const NAV = [
   { path: '/expenses', label: 'Expenses', perms: ['expenses.view', 'expenses.manage'], el: Expenses },
   { path: '/packages', label: 'Packages', perms: ['packages.view', 'packages.manage'], el: Packages },
   { group: 'Admin' },
+  { path: '/workload', label: 'Workload & handover', perms: ['work.reassign'], el: Workload },
   { path: '/users', label: 'People', perms: ['users.view', 'users.manage'], el: Users },
   { path: '/roles', label: 'Roles & access', perms: ['roles.manage'], el: Roles }, // only the super admin has every permission
   { path: '/lists', label: 'Lists', perms: ['settings.manage'], el: Lists },
@@ -52,7 +58,7 @@ const NAV = [
 ];
 
 // Bottom tab bar on phones: the first four of these the person can use, plus "More".
-const PHONE_TABS = ['/dashboard', '/calls', '/leads', '/meetings', '/customers', '/tasks', '/deals', '/projects', '/invoices', '/performance'];
+const PHONE_TABS = ['/dashboard', '/my-day', '/calls', '/leads', '/meetings', '/customers', '/delivery', '/tasks', '/deals', '/projects', '/invoices', '/performance'];
 
 /** Android hardware back button goes back in the app instead of closing it. */
 function useAndroidBack() {
@@ -158,6 +164,7 @@ export default function App() {
         </div>
       )}
       <main className="main">
+        <TopBar />
         {Page ? <Page params={params} key={path} /> : (
           <div className="empty"><h2>Page not available</h2><p>This page doesn&apos;t exist or your role doesn&apos;t have access to it.</p><Link className="btn" to={home}>Go to start</Link></div>
         )}
@@ -166,7 +173,7 @@ export default function App() {
   );
 }
 
-const SHORT = { '/dashboard': 'Home', '/performance': 'Targets', '/calls': 'Calls', '/meetings': 'Meetings' };
+const SHORT = { '/delivery': 'Calendar', '/dashboard': 'Home', '/performance': 'Targets', '/calls': 'Calls', '/meetings': 'Meetings' };
 function shortLabel(n, can) {
   if (SHORT[n.path]) return SHORT[n.path];
   const l = typeof n.label === 'function' ? n.label(can) : n.label;

@@ -1,6 +1,6 @@
 import express from 'express';
 import { many, one, query } from '../db.js';
-import { hashPassword, requirePerm, validatePassword, can } from '../auth.js';
+import { hashPassword, requirePerm, validatePassword, can, revokeSessions } from '../auth.js';
 import { ah, clean, idParam, bad, forbidden, notFound } from '../util.js';
 import { effectivePermissions, isKnownPermission, isSuperAdmin } from '../permissions.js';
 
@@ -108,6 +108,7 @@ router.post('/:id/password', requirePerm('users.manage'), ah(async (req, res) =>
   if (!target) throw notFound('User');
   if (target.role === 'admin' && !isSuperAdmin(req.user)) throw forbidden('Only the super admin can reset a super admin password.');
   await query('UPDATE users SET password_hash = $1, must_change_password = TRUE, updated_at = now() WHERE id = $2', [await hashPassword(req.body.password), id]);
+  await revokeSessions(id);
   res.json({ ok: true });
 }));
 

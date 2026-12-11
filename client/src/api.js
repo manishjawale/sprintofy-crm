@@ -42,7 +42,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
-  if (res.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('crm:logout'));
+  if (res.status === 401 && !path.startsWith('/auth/login')) window.dispatchEvent(new Event('crm:logout'));
   if (!res.ok) throw new ApiError(res.status, data?.error || `Request failed (${res.status}).`);
   return data;
 }

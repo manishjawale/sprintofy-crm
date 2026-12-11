@@ -3,6 +3,7 @@
 // Refuses to run if the database already has customers or deals, so it never mixes with real data.
 import { pool, tx, one } from '../src/db.js';
 import { hashPassword } from '../src/auth.js';
+import { addDemoDelivery } from './demo-delivery.js';
 import { today } from '../src/config.js';
 import { recalc } from '../src/routes/invoices.js';
 
@@ -115,6 +116,8 @@ async function main() {
       }
       await q(`INSERT INTO activities (entity_type, entity_id, user_id, kind, body) VALUES ('customer',$1,$2,'Meeting','Kick-off meeting done; requirements shared.')`, [cust[name], id[am]]);
     }
+
+    await addDemoDelivery(c);
 
     // Customer portal login for Sharma Jewellers
     await q(`INSERT INTO users (name, email, password_hash, role, customer_id) VALUES ('Rakesh Sharma','client@sharma.demo.sprintofy.local',$1,'customer',$2)`, [hash, cust['Sharma Jewellers']]);

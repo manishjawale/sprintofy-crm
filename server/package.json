@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.12" },
+  "engines": {
+    "node": ">=20.12"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",
     "dev": "node --env-file-if-exists=.env --watch src/index.js",
@@ -13,6 +15,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "nodemailer": "^10.6.6",
     "pg": "^8.13.1"
   }
 }

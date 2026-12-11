@@ -74,12 +74,20 @@ export const PERMISSION_GROUPS = [
     ['tasks.update.status', 'Move their tasks along the board'],
     ['tasks.manage', 'Create, assign and edit tasks'],
   ] },
+  { group: 'Delivery calendar', items: [
+    ['delivery.view.own', 'See delivery work given to them or their team, and their own customers'],
+    ['delivery.view.all', 'See all delivery work and everyone\'s progress'],
+    ['delivery.update', 'Mark delivery work created and posted'],
+    ['delivery.approve', 'Approve or not approve delivery work'],
+    ['delivery.plan', 'Choose who does each delivery line for a customer'],
+  ] },
   { group: 'Teams & people', items: [
     ['teams.view.own', 'See their teams'],
     ['teams.view.all', 'See all teams'],
     ['teams.manage', 'Create and edit teams'],
     ['users.view', 'See the people list'],
     ['users.manage', 'Add people, reset passwords, deactivate'],
+    ['work.reassign', 'See team workload and move work from one person to another'],
   ] },
   { group: 'Settings', items: [
     ['settings.manage', 'Company settings and master lists (services, sources, categories)'],

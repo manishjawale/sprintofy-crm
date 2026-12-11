@@ -7,6 +7,8 @@ A complete CRM for an IT services and digital marketing agency (websites, digita
 - **Frontend:** React 19 + Vite. Plain CSS, no UI library.
 - **Backend:** Node.js 20+ and Express, with a JSON REST API.
 - **Database:** PostgreSQL 14+ (16 in the Docker setup).
+- **Sign-in:** password plus a 6-digit code sent by email. A sign-in lasts 7 days.
+- **Mobile:** a Flutter app in `mobile/` (the Capacitor build of the web app still works too).
 - **Hosting:** a single VPS, using Docker Compose with automatic HTTPS from Caddy, or PM2 + Nginx.
 
 ---
@@ -26,6 +28,9 @@ A complete CRM for an IT services and digital marketing agency (websites, digita
 | **Deals** | Qualified → Proposal sent → Negotiation → Won / Lost, shown as a board or a list. A won deal can become a customer with packages chosen. |
 | **Customers** | Contact details, GSTIN and account manager. **Packages:** one or more per customer, each one-time, monthly, or monthly + one-time, with a price that can be changed for that customer. Each customer page also shows projects, invoices, notes and portal logins. |
 | **Packages** | The service catalogue, defined by the super admin. Examples: Business Website (one-time), SEO Starter (monthly), Website + AMC (monthly + one-time). |
+| **My day** | One list per person of tasks, delivery work, meetings and follow-ups: overdue first, then today by priority, then the next 7 days. |
+| **Workload & handover** | Managers see what each person has due and who is heavy or free, and can move ticked items to someone else. When a person leaves, **Hand over** (also offered when you deactivate them) moves their open tasks, delivery plan, meetings, leads, calling queue, deals, quotations, customers, projects and team places, to one person or a different one per kind. Finished work stays under the old name, and every move is logged. |
+| **Delivery calendar** | Each package can list what it delivers: for example 1 reel per day (on chosen weekdays), 3 posts per week, 1 report per month. Active customer packages turn these into a day / week / month calendar. Choose a person and team per line from the customer's page (**Delivery**). Work moves **Pending → Created → Approved or Not approved → Posted**, which closes it. Progress shows done, pending, waiting for approval and overdue by person, team and customer. Customers see a read-only calendar in their portal. Managers see and approve everything; others see work given to them or their team, and their own customers. |
 | **Projects & tasks** | Projects are linked to a customer and a package. A task can go to one or more people, or to a whole team. "Show to customer" puts the task in their portal. Comments can be marked internal, which hides them from the customer. |
 | **Quotations** | Priced proposals for a **lead or a customer**: add catalogue packages or custom items, each one-time or monthly, set a discount % and GST, and the quote shows one-time, monthly and first-bill totals. Draft → Sent → Accepted / Rejected, with a validity date (expired quotes are flagged). Print or save as PDF. Customers **accept or decline in their portal**; staff can also record the answer. One click turns an accepted quote into a **draft invoice** and, optionally, adds the quoted packages to the customer so monthly billing continues without double-billing. Sending a quote moves its deal to *Proposal sent*. Sales see and edit only their own quotes. |
 | **Invoices** | **Run monthly billing** creates draft invoices for every active monthly package not yet billed, plus any one-time fees not yet invoiced, and nothing is billed twice. Invoices show GST, can be printed or saved as PDF, and record partial or full payments (UPI, bank transfer, cheque and other modes). |
@@ -60,7 +65,46 @@ These are the **default** roles. The super admin can change any of them on **Rol
 
 ---
 
-## Mobile app (Android APK)
+## Sign-in codes and sessions
+
+After the password, a 6-digit code is emailed. It works for 10 minutes, allows 5 tries and can be used once. The session then lasts `TOKEN_TTL_HOURS` (default 168 = 7 days), after which the person signs in again. **Sign out** ends the session on the server, **Account → Sign out of all devices** ends every one, and a password change or reset ends the others.
+
+Set these in `.env` **before** deploying, or nobody will be able to sign in:
+
+```
+SMTP_HOST=smtp.yourprovider.com
+SMTP_PORT=587
+SMTP_USER=...
+SMTP_PASS=...
+MAIL_FROM=Sprintofy CRM <no-reply@yourdomain.com>
+```
+
+- In development, leave `SMTP_HOST` empty: the code is printed in the API log.
+- If email breaks on the live server, set `OTP_ENABLED=false` and restart to allow password-only sign-in until it is fixed.
+- Every person (including portal customers) needs a real email address that receives mail.
+- When upgrading, everyone is signed out once.
+
+---
+
+## Flutter app (`mobile/`)
+
+For the team: home dashboard, leads (add, call, WhatsApp, log activity, follow-up date), tasks (move between statuses), meetings and customers. Tabs follow the person's permissions. Customers use the web portal.
+
+```bash
+cd mobile
+flutter pub get
+flutter run                                          # on a connected phone or emulator
+flutter build apk --release --dart-define=API_URL=https://crm.yourdomain.com
+```
+
+- Without `API_URL`, the sign-in screen asks for the CRM address.
+- Release builds require HTTPS. Debug builds also allow `http://`, for testing against your computer (`http://10.0.2.2:4000` from the Android emulator, or your computer's Wi-Fi address from a phone).
+- Release builds are signed with the debug key until you add your own keystore in `mobile/android/app/build.gradle.kts`.
+- iPhone builds need a Mac with the full Xcode and an Apple developer account.
+
+---
+
+## Mobile app (Android APK, Capacitor)
 
 The same React app is packaged as an Android app with **Capacitor**. Staff and customers sign in with the same accounts, and the app talks to your VPS. On phones the app has a bottom tab bar (Home, Leads, Customers, Tasks and More), full-screen forms, and the Android back button works inside the app. The web version keeps working in any browser, and can be installed from Chrome with "Add to Home screen".
 
@@ -177,14 +221,14 @@ cd ../client && npm install && npm run dev    # UI on http://localhost:5173
 After the first `npm install`, commit the generated `package-lock.json` files.
 
 ### Tests
-`server/tests/api.test.mjs` runs 311 checks across every role, including dynamic roles and per-person access, lists, expenses, analytics and app CORS. They cover data isolation between sales users and between customers, internal comments, double-billing protection, payment rules, rollback on failed customer creation, password rules and the forced password change, and the full quotation flow (totals, permissions, portal acceptance, conversion to invoice without double billing), and telecalling (queue scoping, call outcomes and call-backs, meeting booking with clash checks and handover, outcomes, import, distribution, reports). To run them, start from a fresh database with demo data and an admin account (`admin@sprintofy.test` / `Admin@12345`), start the API on port 4100 with `LEAD_FORM_KEY=testkey123`, then run `node tests/api.test.mjs`.
+`server/tests/auth.test.mjs` checks sign-in codes and sessions; run it against the same fresh setup with OTP on and `API_LOG` pointing at the API's output. `server/tests/api.test.mjs` needs the API started with `OTP_ENABLED=false`. It runs 311 checks across every role, including dynamic roles and per-person access, lists, expenses, analytics and app CORS. They cover data isolation between sales users and between customers, internal comments, double-billing protection, payment rules, rollback on failed customer creation, password rules and the forced password change, and the full quotation flow (totals, permissions, portal acceptance, conversion to invoice without double billing), and telecalling (queue scoping, call outcomes and call-backs, meeting booking with clash checks and handover, outcomes, import, distribution, reports). To run them, start from a fresh database with demo data and an admin account (`admin@sprintofy.test` / `Admin@12345`), start the API on port 4100 with `LEAD_FORM_KEY=testkey123`, then run `node tests/api.test.mjs`.
 
 ---
 
 ## Project structure
 ```
 server/
-  db/migrations/          001_init.sql … 006_telecalling.sql (add 007_… for future changes)
+  db/migrations/          001_init.sql … 007_otp_sessions.sql (add 008_… for future changes)
   scripts/                migrate, create-admin, seed-demo
   src/permissions.js      permission catalogue + effective access (roles live in the database)
   src/lookups.js          editable lists (services, sources, categories…)
@@ -215,7 +259,7 @@ docker-compose.yml
 - Invoice and quotation print/PDF works in browsers. Inside the Android app, open them on the website to print.
 
 ## Security notes
-- Passwords are hashed with scrypt and must have 8+ characters with letters and numbers. Login tokens expire after `TOKEN_TTL_HOURS` (default 168, which is 7 days).
+- Passwords are hashed with scrypt and must have 8+ characters with letters and numbers. Sign-in also needs an emailed code, and sessions expire after `TOKEN_TTL_HOURS` (default 168, which is 7 days).
 - People and portal customers created with a temporary password, or whose password an admin reset, must choose their own password at first sign-in.
 - The web server sends a Content-Security-Policy, HSTS (on HTTPS) and other security headers. `index.html` is never cached, so updates show after a normal refresh.
 - Each IP and email gets 10 failed logins per 15 minutes before login is blocked for that window.

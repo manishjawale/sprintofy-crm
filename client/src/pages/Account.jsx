@@ -25,7 +25,7 @@ const PERM_TEXT = {
 };
 
 export default function Account() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const toast = useToast();
   const [v, setV] = useState({ current_password: '', new_password: '', confirm: '' });
   const [err, setErr] = useState('');
@@ -37,7 +37,9 @@ export default function Account() {
   };
   return (
     <>
-      <PageHead title="Account" sub={`${user.name} · ${user.email}`} />
+      <PageHead title="Account" sub={`${user.name} · ${user.email} · sign-ins last 7 days`}>
+        <button className="btn ghost danger" onClick={async () => { try { await post('/auth/logout-all'); } catch (e) { toast(e.message, 'bad'); return; } logout(); }}>Sign out of all devices</button>
+      </PageHead>
       <div className="grid">
         <div className="panel">
           <h3>{user.role === 'customer' ? 'Your portal' : 'Your access'} <Pill v={user.role} label={user.role_label} /></h3>

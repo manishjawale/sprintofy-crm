@@ -3,6 +3,7 @@ import { useAuth, useFetch, useToast, Link, navigate, useLists, withCurrent } fr
 import { post, put, del, qs, get } from '../api.js';
 import { BILLING, SUB_STATUSES, ACTIVITY_KINDS, inr, inrShort, priceText, fmtDateTime, todayISO } from '../lib.js';
 import { Pill, Due, Modal, Field, Select, Empty, Loading, ErrorNote, PageHead, ConfirmButton } from '../ui.jsx';
+import { PlanForm } from './Delivery.jsx';
 import { ProjectForm } from './Projects.jsx';
 import { InvoiceForm } from './Invoices.jsx';
 import { QuoteStrip } from './Quotes.jsx';
@@ -304,13 +305,18 @@ function CustomerPage({ id }) {
                   {showMoney && <td data-l="Monthly" className="num">{s.billing_type === 'one_time' ? '—' : inr(s.monthly_price)}</td>}
                   <td data-l="Started"><Due date={s.start_date} done />{s.end_date && <small>until <Due date={s.end_date} done /></small>}</td>
                   <td data-l="Status"><Pill v={s.status} /></td>
-                  <td className="ra">{c.can_edit && can('subscriptions.manage') && <button className="btn ghost sm" onClick={() => setModal({ kind: 'sub', s })}>Edit</button>}</td>
+                  <td className="ra">
+                    {can('delivery.plan') && s.status === 'Active' && <button className="btn ghost sm" onClick={() => setModal({ kind: 'plan', s })}>Delivery</button>}{' '}
+                    {c.can_edit && can('subscriptions.manage') && <button className="btn ghost sm" onClick={() => setModal({ kind: 'sub', s })}>Edit</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      {modal?.kind === 'plan' && <PlanForm sub={modal.s} onClose={() => setModal(null)} onSaved={done} />}
 
       <div className="grid sec">
         <div className="panel">

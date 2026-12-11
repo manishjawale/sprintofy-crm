@@ -19,17 +19,27 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('crm:logout', out);
   }, []);
 
-  const login = async (email, password) => {
-    const r = await post('/auth/login', { email, password });
+  const signedIn = (r) => {
     setToken(r.token);
     setUser(r.user);
     navigate('/');
   };
-  const logout = () => { setToken(null); setUser(null); navigate('/'); };
+  /** Returns the code step when an emailed code is needed, otherwise signs in. */
+  const login = async (email, password) => {
+    const r = await post('/auth/login', { email, password });
+    if (r.otp_required) return r;
+    signedIn(r);
+    return null;
+  };
+  const verifyCode = async (challenge, code) => signedIn(await post('/auth/login/verify', { challenge, code }));
+  const logout = async () => {
+    await post('/auth/logout').catch(() => {}); // end the session on the server too
+    setToken(null); setUser(null); navigate('/');
+  };
   const refresh = () => get('/auth/me').then((r) => setUser(r.user));
   const can = useCallback((...perms) => !!user && (user.permissions.includes('*') || perms.some((p) => user.permissions.includes(p))), [user]);
 
-  return <AuthCtx.Provider value={{ user, ready, login, logout, can, refresh }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, ready, login, verifyCode, logout, can, refresh }}>{children}</AuthCtx.Provider>;
 }
 export const useAuth = () => useContext(AuthCtx);
 

@@ -14,10 +14,23 @@ if (!/^[A-Za-z_]+(\/[A-Za-z_+-]+)*$/.test(tz)) {
 
 export const config = {
   isProd,
+  // Lets the sign-in screen show the code while SMTP is not set up. Needs NODE_ENV=development exactly.
+  isDev: env.NODE_ENV === 'development',
   port: Number(env.PORT) || 4000,
   databaseUrl: env.DATABASE_URL || 'postgres://crm:crm@localhost:5432/crm',
   jwtSecret,
+  // A sign-in lasts this long (7 days), then the person signs in again.
   tokenTtlHours: Number(env.TOKEN_TTL_HOURS) || 168,
+  // Email a one-time code after the password. Set OTP_ENABLED=false only if email is broken.
+  otpEnabled: String(env.OTP_ENABLED ?? 'true').toLowerCase() !== 'false',
+  smtp: {
+    host: env.SMTP_HOST || '',
+    port: Number(env.SMTP_PORT) || 587,
+    secure: String(env.SMTP_SECURE || '').toLowerCase() === 'true' || Number(env.SMTP_PORT) === 465,
+    user: env.SMTP_USER || '',
+    pass: env.SMTP_PASS || '',
+    from: env.MAIL_FROM || env.SMTP_USER || 'Sprintofy CRM <no-reply@localhost>',
+  },
   tz,
   clientDist: env.CLIENT_DIST || '',
 };

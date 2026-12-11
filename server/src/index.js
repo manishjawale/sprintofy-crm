@@ -27,6 +27,10 @@ import roleRoutes from './routes/roles.js';
 import lookupRoutes from './routes/lookups.js';
 import expenseRoutes from './routes/expenses.js';
 import analyticsRoutes from './routes/analytics.js';
+import insightRoutes from './routes/insights.js';
+import searchRoutes from './routes/search.js';
+import deliveryRoutes from './routes/delivery.js';
+import workRoutes from './routes/work.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -91,6 +95,10 @@ app.use('/api/roles', requireAuth, roleRoutes);
 app.use('/api/lookups', requireAuth, lookupRoutes);
 app.use('/api/expenses', requireAuth, expenseRoutes);
 app.use('/api/analytics', requireAuth, analyticsRoutes);
+app.use('/api/insights', requireAuth, insightRoutes);
+app.use('/api/search', requireAuth, searchRoutes);
+app.use('/api/delivery', requireAuth, deliveryRoutes);
+app.use('/api/work', requireAuth, workRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
 // Optional: serve the built React app from the same process (PM2 / no-Docker setups).
@@ -110,5 +118,9 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: 'Something went wrong on the server.' });
 });
+
+if (config.isProd && config.otpEnabled && !config.smtp.host) {
+  console.warn('WARNING: SMTP_HOST is not set, so sign-in codes cannot be sent and nobody can sign in.');
+}
 
 app.listen(config.port, () => console.log(`Sprintofy CRM API listening on :${config.port}`));
